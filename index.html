@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>一問一答 暗記カード</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  --bg:#f3f5f2;--surface:#fff;--ink:#1d2a26;--sub:#66756f;--line:#d9dfdb;
+  --accent:#1f6f5c;--accent-ink:#fff;--bad:#c4412f;--mid:#c88a12;--good:#2c8a4a;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#121a17;--surface:#1b2622;--ink:#e8efeb;--sub:#97a8a1;--line:#2c3a35;
+  --accent:#4cbf9f;--accent-ink:#0b1713;--bad:#ef7a68;--mid:#e5b24a;--good:#6bcf8a;color-scheme:dark;}}
+:root[data-theme="dark"]{--bg:#121a17;--surface:#1b2622;--ink:#e8efeb;--sub:#97a8a1;--line:#2c3a35;--accent:#4cbf9f;--accent-ink:#0b1713;--bad:#ef7a68;--mid:#e5b24a;--good:#6bcf8a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;line-height:1.6}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:8px 0 16px}
+h2{font-size:15px;margin:0 0 8px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 14px;min-height:44px}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.warn{color:var(--bad);border-color:var(--bad)}
+button:focus-visible,textarea:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text],textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+textarea{min-height:110px;resize:vertical}
+.deck{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.deck:first-of-type{border-top:0}
+.deck .nm{flex:1;min-width:0}
+.deck .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deck .nm span,.hint,.msg{font-size:13px;color:var(--sub)}
+.msg{margin:8px 0 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1;background:var(--surface);min-height:40px;padding:8px 10px;font-size:14px}
+.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.top button{min-height:40px;padding:6px 12px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--sub);margin:8px 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 18px;min-height:46vh;cursor:pointer;user-select:none;-webkit-user-select:none;display:flex;flex-direction:column;gap:18px;justify-content:center}
+.q{font-size:20px;white-space:pre-wrap;word-break:break-word}
+.a{font-size:20px;font-weight:700;color:var(--accent);white-space:pre-wrap;word-break:break-word;border-top:2px dashed var(--line);padding-top:16px}
+.tapnote{font-size:13px;color:var(--sub);text-align:center}
+.rate{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.rate button{font-size:26px;min-height:64px}
+.opt{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+.opt input[type=range]{flex:1}
+.hidden{display:none!important}
+.ex{font-size:15px;font-weight:400;color:var(--sub);margin-top:8px}
+.ex div{margin-top:4px;white-space:pre-wrap}
+.li{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 4px}
+.li:first-child{border-top:0}
+.li .st{flex:none;width:28px;text-align:center;font-size:16px}
+.li .tx{flex:1;min-width:0}
+.li .tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li .tx span{display:block;font-size:13px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+@media (prefers-reduced-motion:no-preference){.a{animation:rv .18s ease-out}@keyframes rv{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+  <h1>一問一答 暗記カード</h1>
+  <div class="box"><h2>問題集</h2><div id="decks"></div></div>
+  <div class="box">
+    <h2>問題を取り込む</h2>
+    <p class="hint">1列目が問題、2列目が答え、3列目が別解（任意）、4列目が補足（任意）。スプレッドシートの範囲をコピーして貼るか、CSVファイルを選びます。最大1000問まで。</p>
+    <input type="text" id="dname" placeholder="問題集の名前" aria-label="問題集の名前">
+    <textarea id="paste" placeholder="問題[Tab]答え[Tab]別解[Tab]補足&#10;問題,答え,別解,補足" aria-label="貼り付け欄" style="margin-top:8px"></textarea>
+    <div class="row">
+      <input type="file" id="file" accept=".csv,.tsv,.txt,text/csv,text/plain">
+      <button class="pri" id="imp">取り込む</button>
+    </div>
+    <p class="msg" id="impmsg" role="status"></p>
+  </div>
+  <div class="box">
+    <h2>データの保管</h2>
+    <p class="hint">データはこの端末のブラウザ内に保存されます。下の設定をすると、自分のGoogleドライブにも自動で保存され、ブラウザのデータを消しても復元できます。</p>
+    <div class="f"><label for="gurl">Apps ScriptのURL（…/exec）</label><input type="text" id="gurl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    <label for="gtok">合言葉</label><input type="password" id="gtok" autocomplete="off"></div>
+    <div class="row"><button class="pri" id="gsave">設定して同期</button><button id="gnow">今すぐ同期</button><button class="warn" id="gpull">Driveの内容で上書き復元</button></div>
+    <p class="hint" id="gstat" role="status">Googleドライブ同期: 未設定</p>
+    <div class="row"><button id="bkp">バックアップファイルを保存</button></div>
+    <div class="row"><input type="file" id="rfile" accept=".json,application/json"><button id="rst">ファイルから復元</button></div>
+    <p class="msg" id="bmsg" role="status"></p>
+  </div>
+</section>
+
+<section id="study" class="hidden">
+  <div class="top"><button id="back">戻る</button><b id="title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><span style="display:flex;gap:6px"><button id="ecur">編集</button><button id="lst">一覧</button><button id="gear">設定</button></span></div>
+  <div class="box hidden" id="settings">
+    <h2>出題モード</h2>
+    <div class="seg" role="group" aria-label="出題モード"><button id="m1">未出題・❌△のみ</button><button id="m2">全て</button></div>
+    <div class="opt"><input type="checkbox" id="tp"><label for="tp">一文字ずつ表示する</label></div>
+    <div class="opt"><span>速度</span><input type="range" id="sp" min="10" max="300" step="10" aria-label="表示速度"><span id="spv" style="min-width:90px;text-align:right"></span></div>
+    <div class="row"><button class="warn" id="reset">この問題集の記録をリセット</button></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="card" id="card" role="button" tabindex="0" aria-label="タップで答えを表示">
+    <div class="q" id="q"></div>
+    <div class="a hidden" id="a"><div id="at"></div><div class="ex" id="ex"></div></div>
+    <div class="tapnote" id="note"></div>
+  </div>
+  <button class="hidden" id="stop" style="width:100%;margin-top:12px">停止</button>
+  <div class="rate hidden" id="rate">
+    <button data-s="1" aria-label="できなかった">❌️</button>
+    <button data-s="2" aria-label="あいまい">△</button>
+    <button data-s="3" aria-label="できた">◯</button>
+  </div>
+  <div class="box hidden" id="done" style="text-align:center">
+    <p>このモードで出せる問題はもうありません。</p>
+    <button class="pri" id="toall">「全て」モードに切り替える</button>
+  </div>
+</section>
+
+<section id="list" class="hidden">
+  <div class="top"><button id="lback">戻る</button><b id="ltitle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b><button class="pri" id="ladd">追加</button></div>
+  <div class="box f hidden" id="ed">
+    <h2 id="edh">問題を編集</h2>
+    <label for="eq">問題</label><textarea id="eq"></textarea>
+    <label for="ea">答え</label><textarea id="ea" style="min-height:60px"></textarea>
+    <label for="eb">別解（任意）</label><input type="text" id="eb">
+    <label for="en">補足（任意）</label><textarea id="en" style="min-height:60px"></textarea>
+    <label>ステータス</label>
+    <div class="seg" id="est" role="group" aria-label="ステータス"><button data-s="0">未</button><button data-s="1">❌️</button><button data-s="2">△</button><button data-s="3">◯</button></div>
+    <div class="row"><button class="pri" id="esave">保存</button><button id="ecancel">キャンセル</button><button class="warn hidden" id="edel">削除</button></div>
+    <p class="msg" id="emsg" role="status"></p>
+  </div>
+  <div class="seg" id="flt" role="group" aria-label="絞り込み"><button data-f="-1">全て</button><button data-f="0">未</button><button data-f="1">❌️</button><button data-f="2">△</button><button data-f="3">◯</button></div>
+  <p class="hint" id="lcount" role="status"></p>
+  <div class="box" id="items" style="padding:4px 10px"></div>
+</section>
+</main>
+
+<script>
+(function(){
+const KEY="flashcards-v1", MAX=1000;
+const $=id=>document.getElementById(id);
+let db={decks:[],set:{mode:1,typing:false,speed:60}};
+try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(d&&d.decks)db=d;}}catch(e){}
+db.set=Object.assign({mode:1,typing:false,speed:60},db.set);
+function save(){db.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}queueSync();}
+
+/* ---------- CSV / TSV ---------- */
+function parse(text){
+  text=text.replace(/^\uFEFF/,"");
+  const first=text.split(/\r?\n/).find(l=>l.trim())||"";
+  const d=first.indexOf("\t")>=0?"\t":",";
+  const rows=[];let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){if(text[i+1]==='"'){cur+='"';i++;}else q=false;}
+      else cur+=c;
+    }else if(c==='"'&&cur==="")q=true;
+    else if(c===d){row.push(cur);cur="";}
+    else if(c==="\n"||c==="\r"){
+      if(c==="\r"&&text[i+1]==="\n")i++;
+      row.push(cur);cur="";rows.push(row);row=[];
+    }else cur+=c;
+  }
+  if(cur!==""||row.length){row.push(cur);rows.push(row);}
+  let out=rows.map(r=>[(r[0]||"").trim(),(r[1]||"").trim(),(r[2]||"").trim(),(r[3]||"").trim()]).filter(r=>r[0]&&r[1]);
+  if(out.length&&/^(問題|問題文|question|q)$/i.test(out[0][0]))out.shift();
+  return out;
+}
+function importText(text,name){
+  const rows=parse(text);
+  if(!rows.length){$("impmsg").textContent="問題を読み取れませんでした。1列目に問題、2列目に答えを入れてください。";return;}
+  const cut=rows.length>MAX;
+  const cards=rows.slice(0,MAX).map(r=>({q:r[0],a:r[1],b:r[2],n:r[3],s:0}));
+  db.decks.push({id:Date.now().toString(36),name:name||"問題集 "+(db.decks.length+1),cards,queue:[]});
+  save();renderHome();
+  $("impmsg").textContent=cards.length+"問を取り込みました。"+(cut?"1000問を超えた分は除きました。":"");
+  $("paste").value="";$("dname").value="";$("file").value="";
+}
+$("imp").onclick=()=>{
+  const f=$("file").files[0],name=$("dname").value.trim();
+  if(f){
+    f.arrayBuffer().then(buf=>{
+      let t=new TextDecoder("utf-8").decode(buf);
+      if(t.indexOf("\uFFFD")>=0){try{t=new TextDecoder("shift_jis").decode(buf);}catch(e){}}
+      importText(t,name||f.name.replace(/\.[^.]+$/,""));
+    });
+  }else importText($("paste").value,name);
+};
+
+/* ---------- Home ---------- */
+let pendingDel=null;
+function renderHome(){
+  const box=$("decks");box.textContent="";
+  if(!db.decks.length){const p=document.createElement("p");p.className="hint";p.textContent="まだ問題集がありません。下から取り込んでください。";box.appendChild(p);return;}
+  db.decks.forEach(dk=>{
+    const n=dk.cards.length,ok=dk.cards.filter(c=>c.s===3).length;
+    const el=document.createElement("div");el.className="deck";
+    const nm=document.createElement("div");nm.className="nm";
+    const b=document.createElement("b");b.textContent=dk.name;
+    const sp=document.createElement("span");sp.textContent=n+"問 / ◯ "+ok;
+    nm.append(b,sp);
+    const st=document.createElement("button");st.className="pri";st.textContent="学習";st.onclick=()=>openDeck(dk.id);
+    const ls=document.createElement("button");ls.textContent="一覧";ls.onclick=()=>openList(dk.id);
+    const dl=document.createElement("button");dl.textContent=pendingDel===dk.id?"本当に削除":"削除";
+    if(pendingDel===dk.id)dl.className="warn";
+    dl.onclick=()=>{
+      if(pendingDel===dk.id){db.decks=db.decks.filter(x=>x.id!==dk.id);pendingDel=null;save();}
+      else pendingDel=dk.id;
+      renderHome();
+    };
+    el.append(nm,st,ls,dl);box.appendChild(el);
+  });
+}
+
+/* ---------- Study ---------- */
+let deck=null,cur=-1,revealed=false,timer=null,typing=false,full="",ti=0,paused=false;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
+function eligible(){
+  const out=[];
+  deck.cards.forEach((c,i)=>{if(db.set.mode===2||c.s!==3)out.push(i);});
+  return out;
+}
+function rebuild(){deck.queue=shuffle(eligible());}
+function openDeck(id){
+  deck=db.decks.find(d=>d.id===id);
+  show("study");
+  $("title").textContent=deck.name;$("settings").classList.add("hidden");
+  // drop stale queue entries
+  deck.queue=(deck.queue||[]).filter(i=>deck.cards[i]&&(db.set.mode===2||deck.cards[i].s!==3));
+  syncSettings();next();
+}
+function stats(){
+  const c=[0,0,0,0];deck.cards.forEach(x=>c[x.s]++);
+  $("stats").textContent="";
+  [["未",c[0]],["❌️",c[1]],["△",c[2]],["◯",c[3]],["今回の残り",deck.queue.length]].forEach(([k,v])=>{
+    const s=document.createElement("span");s.textContent=k+" "+v;$("stats").appendChild(s);
+  });
+}
+function next(){
+  clearInterval(timer);typing=false;paused=false;revealed=false;$("stop").classList.add("hidden");
+  if(!deck.queue.length){
+    if(!eligible().length){
+      cur=-1;$("card").classList.add("hidden");$("rate").classList.add("hidden");$("done").classList.remove("hidden");stats();save();return;
+    }
+    rebuild();
+  }
+  $("done").classList.add("hidden");$("card").classList.remove("hidden");
+  cur=deck.queue.shift();save();stats();
+  const c=deck.cards[cur];full=c.q;
+  $("a").classList.add("hidden");fillAns(c);$("rate").classList.add("hidden");
+  if(db.set.typing){
+    $("q").textContent="";typing=true;ti=0;$("stop").textContent="停止";$("stop").classList.remove("hidden");
+    $("note").textContent="タップで全文を表示";
+    runType();
+  }else{$("q").textContent=full;$("note").textContent="タップで答えを表示";}
+}
+function runType(){
+  clearInterval(timer);
+  timer=setInterval(()=>{ti++;$("q").textContent=full.slice(0,ti);if(ti>=full.length)endTyping();},db.set.speed);
+}
+function endTyping(){clearInterval(timer);typing=false;paused=false;$("stop").classList.add("hidden");$("q").textContent=full;$("note").textContent="タップで答えを表示";}
+$("stop").onclick=()=>{
+  if(!typing)return;
+  if(!paused){paused=true;clearInterval(timer);$("stop").textContent="再開";$("note").textContent="タップで答えを表示";}
+  else{paused=false;$("stop").textContent="停止";$("note").textContent="タップで全文を表示";runType();}
+};
+function tap(){
+  if(cur<0)return;
+  if(typing&&!paused){endTyping();return;}
+  if(typing&&paused){typing=false;paused=false;$("stop").classList.add("hidden");}
+  if(!revealed){revealed=true;$("a").classList.remove("hidden");$("note").textContent="";$("rate").classList.remove("hidden");}
+}
+$("card").onclick=tap;
+$("card").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tap();}};
+$("rate").onclick=e=>{
+  const b=e.target.closest("button");if(!b||cur<0)return;
+  deck.cards[cur].s=+b.dataset.s;next();
+};
+$("back").onclick=()=>{park();save();show("home");renderHome();};
+$("lst").onclick=()=>openList();
+$("gear").onclick=()=>$("settings").classList.toggle("hidden");
+
+/* ---------- Settings ---------- */
+function syncSettings(){
+  $("m1").classList.toggle("on",db.set.mode===1);$("m2").classList.toggle("on",db.set.mode===2);
+  $("tp").checked=db.set.typing;$("sp").value=db.set.speed;
+  $("spv").textContent=db.set.speed+"ミリ秒/文字";$("sp").disabled=!db.set.typing;
+}
+function setMode(m){db.set.mode=m;syncSettings();rebuild();save();next();}
+$("m1").onclick=()=>setMode(1);$("m2").onclick=()=>setMode(2);
+$("toall").onclick=()=>setMode(2);
+$("tp").onchange=()=>{db.set.typing=$("tp").checked;syncSettings();save();};
+$("sp").oninput=()=>{db.set.speed=+$("sp").value;syncSettings();save();};
+let rs=false;
+$("reset").onclick=()=>{
+  if(!rs){rs=true;$("reset").textContent="本当にリセットする";return;}
+  rs=false;$("reset").textContent="この問題集の記録をリセット";
+  deck.cards.forEach(c=>c.s=0);rebuild();save();next();
+};
+
+/* ---------- List / edit ---------- */
+const SYM=["未","❌️","△","◯"];
+let flt=-1,editing=null,delArm=false,es=0,listFrom="home",inStudy=false;
+function show(v){["home","study","list"].forEach(x=>$(x).classList.toggle("hidden",x!==v));window.scrollTo(0,0);}
+function park(){if(inStudy)closeEd();clearInterval(timer);typing=false;paused=false;$("stop").classList.add("hidden");if(cur>=0){deck.queue.unshift(cur);cur=-1;}}
+function fillAns(c){
+  $("at").textContent=c.a;const ex=$("ex");ex.textContent="";
+  [["別解",c.b],["補足",c.n]].forEach(([k,v])=>{if(v){const d=document.createElement("div");d.textContent=k+"："+v;ex.appendChild(d);}});
+}
+function openList(id){
+  listFrom=id?"home":"study";
+  if(id)deck=db.decks.find(d=>d.id===id);
+  park();save();
+  flt=-1;editing=null;$("ed").classList.add("hidden");
+  $("ltitle").textContent=deck.name;show("list");renderList();
+}
+function renderList(){
+  const box=$("items");box.textContent="";
+  [...$("flt").children].forEach(b=>b.classList.toggle("on",+b.dataset.f===flt));
+  let n=0;
+  deck.cards.forEach((c,i)=>{
+    if(flt>=0&&c.s!==flt)return;n++;
+    const b=document.createElement("button");b.className="li";
+    const s=document.createElement("span");s.className="st";s.textContent=SYM[c.s];
+    const t=document.createElement("span");t.className="tx";
+    const q=document.createElement("b");q.textContent=c.q.replace(/\s+/g," ");
+    const a=document.createElement("span");a.textContent=c.a.replace(/\s+/g," ")+(c.b?" / "+c.b:"");
+    t.append(q,a);b.append(s,t);b.onclick=()=>openEd(i);box.appendChild(b);
+  });
+  if(!n){const p=document.createElement("p");p.className="hint";p.textContent="該当する問題がありません。";box.appendChild(p);}
+  $("lcount").textContent="全"+deck.cards.length+"問 / 表示 "+n+"問（上限"+MAX+"問）";
+}
+function setEs(s){es=s;[...$("est").children].forEach(b=>b.classList.toggle("on",+b.dataset.s===s));}
+function editCur(){
+  if(cur<0||inStudy)return;
+  if(typing)endTyping();
+  inStudy=true;
+  $("card").classList.add("hidden");$("rate").classList.add("hidden");$("stop").classList.add("hidden");
+  $("study").insertBefore($("ed"),$("stats"));
+  openEd(cur);
+}
+function closeEd(){
+  $("ed").classList.add("hidden");
+  if(inStudy){
+    inStudy=false;
+    $("list").insertBefore($("ed"),$("flt"));
+    $("card").classList.remove("hidden");
+    if(revealed)$("rate").classList.remove("hidden");
+  }
+}
+$("ecur").onclick=editCur;
+function openEd(i){
+  editing=i;delArm=false;
+  const c=i>=0?deck.cards[i]:{q:"",a:"",b:"",n:"",s:0};
+  $("edh").textContent=i>=0?"問題を編集":"問題を追加";
+  $("eq").value=c.q;$("ea").value=c.a;$("eb").value=c.b||"";$("en").value=c.n||"";
+  setEs(c.s);
+  $("edel").classList.toggle("hidden",i<0);$("edel").textContent="削除";
+  $("emsg").textContent="";$("ed").classList.remove("hidden");
+  $("ed").scrollIntoView({block:"start"});$("eq").focus();
+}
+$("est").onclick=e=>{const b=e.target.closest("button");if(b)setEs(+b.dataset.s);};
+$("flt").onclick=e=>{const b=e.target.closest("button");if(b){flt=+b.dataset.f;renderList();}};
+$("ladd").onclick=()=>{
+  if(deck.cards.length>=MAX){$("lcount").textContent=MAX+"問に達しているため追加できません。";return;}
+  openEd(-1);
+};
+$("ecancel").onclick=()=>{editing=null;closeEd();};
+$("esave").onclick=()=>{
+  const q=$("eq").value.trim(),a=$("ea").value.trim();
+  if(!q||!a){$("emsg").textContent="問題と答えを入力してください。";return;}
+  const v={q,a,b:$("eb").value.trim(),n:$("en").value.trim(),s:es};
+  if(editing>=0){
+    Object.assign(deck.cards[editing],v);
+    if(db.set.mode===1&&v.s===3){const k=editing;deck.queue=deck.queue.filter(x=>x!==k);}
+  }else{
+    deck.cards.push(v);
+    if(db.set.mode===2||v.s!==3)deck.queue.splice(Math.random()*(deck.queue.length+1)|0,0,deck.cards.length-1);
+  }
+  const ws=inStudy;editing=null;save();closeEd();
+  if(ws){const c=deck.cards[cur];full=c.q;$("q").textContent=full;fillAns(c);stats();}else renderList();
+};
+$("edel").onclick=()=>{
+  if(!delArm){delArm=true;$("edel").textContent="本当に削除";return;}
+  const i=editing,ws=inStudy;deck.cards.splice(i,1);
+  deck.queue=deck.queue.filter(x=>x!==i).map(x=>x>i?x-1:x);
+  editing=null;save();closeEd();
+  if(ws){cur=-1;next();}else renderList();
+};
+$("lback").onclick=()=>{
+  if(listFrom==="study")openDeck(deck.id);
+  else{show("home");renderHome();}
+};
+
+/* ---------- File backup (local only) ---------- */
+function bmsg(t){$("bmsg").textContent=t;}
+$("bkp").onclick=()=>{
+  try{
+    const d=new Date(),p=n=>String(n).padStart(2,"0");
+    const name="flashcards-backup-"+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+".json";
+    const url=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:"application/json"}));
+    const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+    bmsg("バックアップファイルを保存しました（ダウンロードフォルダなど）。");
+  }catch(e){bmsg("保存を完了できませんでした。");}
+};
+$("rst").onclick=()=>{
+  const f=$("rfile").files[0];
+  if(!f){bmsg("復元するファイルを選んでください。");return;}
+  f.text().then(t=>{
+    let nd;try{nd=JSON.parse(t);}catch(e){}
+    if(!nd||!Array.isArray(nd.decks)){bmsg("バックアップファイルを読み取れませんでした。");return;}
+    nd.decks.forEach(k=>{
+      if(!k||!Array.isArray(k.cards))return;
+      k.queue=[];
+      const i=db.decks.findIndex(x=>x.id===k.id);
+      if(i>=0)db.decks[i]=k;else db.decks.push(k);
+    });
+    save();renderHome();$("rfile").value="";
+    bmsg("復元しました（同じ問題集はファイルの内容で置き換えています）。");
+  });
+};
+
+/* ---------- Google Drive sync (Apps Script) ---------- */
+const GKEY="flashcards-gd";
+let g={url:"",token:""},gTimer=null,gBusy=false,gAgain=false,gReady=false,gArm=false;
+try{const r=localStorage.getItem(GKEY);if(r)g=Object.assign(g,JSON.parse(r));}catch(e){}
+function gstat(t){$("gstat").textContent=t;}
+function gerr(e){
+  const m=(e&&e.message)||String(e);
+  if(m==="auth")gstat("Googleドライブ同期: 合言葉が違います");
+  else if(m==="html")gstat("Googleドライブ同期: Apps Scriptから想定外の応答です。デプロイの「アクセスできるユーザー」が「全員」になっているか、URLが最新のデプロイのものか確認してください。");
+  else if(m==="timeout")gstat("Googleドライブ同期: 20秒たっても応答がありません。通信環境とURLを確認してください。");
+  else gstat("Googleドライブ同期: 接続できません（"+m+"）。この端末には保存済みです。");
+}
+function hhmm(){return new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});}
+async function gcall(action,body){
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);
+  try{
+    const r=await fetch(g.url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({token:g.token,action:action,body:body}),signal:ac.signal});
+    const t=await r.text();let j;
+    try{j=JSON.parse(t);}catch(e){throw new Error("html");}
+    if(j.error)throw new Error(j.error);
+    return j;
+  }catch(e){
+    if(e&&e.name==="AbortError")throw new Error("timeout");
+    throw e;
+  }finally{clearTimeout(tm);}
+}
+function queueSync(now){
+  if(!g.url||!gReady)return;
+  clearTimeout(gTimer);gTimer=setTimeout(gpush,now?200:3000);
+  gstat("Googleドライブ同期: 保存中…");
+}
+async function gpush(){
+  if(gBusy){gAgain=true;return;}
+  gBusy=true;
+  try{await gcall("put",JSON.stringify(db));gstat("Googleドライブ同期: 保存済み ("+hhmm()+")");}
+  catch(e){gerr(e);}
+  gBusy=false;
+  if(gAgain){gAgain=false;queueSync();}
+}
+function adopt(nd){
+  clearInterval(timer);typing=false;paused=false;cur=-1;
+  if(inStudy)closeEd();
+  db=nd;db.set=Object.assign({mode:1,typing:false,speed:60},db.set);
+  try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}
+  deck=null;show("home");renderHome();
+}
+async function ginit(){
+  if(!g.url){gstat("Googleドライブ同期: 未設定");return;}
+  gReady=false;gstat("Googleドライブ同期: 確認中…");
+  try{
+    const j=await gcall("get");
+    if(j.body){
+      const nd=JSON.parse(j.body);
+      if(nd&&Array.isArray(nd.decks)&&(nd.ts||0)>(db.ts||0)){adopt(nd);gReady=true;gstat("Googleドライブ同期: Driveの記録で復元しました ("+hhmm()+")");return;}
+    }
+    gReady=true;
+    if(db.decks.length)queueSync(true);else gstat("Googleドライブ同期: 同期済み");
+  }catch(e){gerr(e);}
+}
+$("gurl").value=g.url;$("gtok").value=g.token;
+$("gsave").onclick=()=>{
+  const u=$("gurl").value.trim(),t=$("gtok").value;
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(u)||!t){gstat("URL（…/exec で終わるもの）と合言葉を入力してください。");return;}
+  g={url:u,token:t};gstat("Googleドライブ同期: 設定を保存しました。接続を確認しています…");
+  try{localStorage.setItem(GKEY,JSON.stringify(g));}catch(e){}
+  ginit();
+};
+$("gnow").onclick=()=>{if(!g.url){gstat("先にURLと合言葉を設定してください。");return;}ginit();};
+$("gpull").onclick=async()=>{
+  if(!g.url){gstat("先にURLと合言葉を設定してください。");return;}
+  if(!gArm){gArm=true;$("gpull").textContent="本当に上書きする";return;}
+  gArm=false;$("gpull").textContent="Driveの内容で上書き復元";
+  try{
+    const j=await gcall("get");
+    if(!j.body){gstat("Googleドライブ同期: Driveにデータがありません。");return;}
+    const nd=JSON.parse(j.body);
+    if(!nd||!Array.isArray(nd.decks)){gstat("Googleドライブ同期: データを読み取れません。");return;}
+    adopt(nd);gReady=true;gstat("Googleドライブ同期: Driveの記録で復元しました ("+hhmm()+")");
+  }catch(e){gerr(e);}
+};
+
+renderHome();
+ginit();
+})();
+</script>
+</body>
+</html>
