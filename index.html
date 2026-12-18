@@ -67,6 +67,11 @@ textarea{min-height:110px;resize:vertical}
 <main>
 <section id="home">
   <h1>一問一答 暗記カード</h1>
+  <div class="box"><h2>問題を検索</h2>
+    <input type="text" id="sq" placeholder="問題文・答えに含まれる言葉（スペースで複数指定）" aria-label="問題を検索" enterkeyhint="search" autocomplete="off">
+    <p class="hint" id="scnt" role="status" style="margin:6px 0 0"></p>
+    <div id="sres"></div>
+  </div>
   <div class="box"><div class="top" style="margin-bottom:6px"><h2 style="margin:0">問題集</h2><button id="sortb">並べ替え</button></div><div id="decks"></div></div>
   <div class="box">
     <h2>問題を取り込む</h2>
@@ -194,6 +199,7 @@ $("imp").onclick=()=>{
 /* ---------- Home ---------- */
 let pendingDel=null,sorting=false;
 function renderHome(){
+  renderSearch();
   const box=$("decks");box.textContent="";
   if(!db.decks.length){const p=document.createElement("p");p.className="hint";p.textContent="まだ問題集がありません。下から取り込んでください。";box.appendChild(p);return;}
   db.decks.forEach((dk,idx)=>{
@@ -225,6 +231,30 @@ function renderHome(){
 }
 
 $("sortb").onclick=()=>{sorting=!sorting;$("sortb").textContent=sorting?"完了":"並べ替え";pendingDel=null;renderHome();};
+
+/* ---------- Search ---------- */
+function norm(t){return (t||"").normalize("NFKC").toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));}
+function renderSearch(){
+  const q=norm($("sq").value.trim()),box=$("sres");box.textContent="";
+  if(!q){$("scnt").textContent="";return;}
+  const words=q.split(/\s+/).filter(Boolean),LIM=50;
+  let n=0,shown=0;
+  db.decks.forEach(dk=>dk.cards.forEach((c,i)=>{
+    const hay=norm(c.q+"\n"+c.a+"\n"+(c.b||"")+"\n"+(c.n||""));
+    if(!words.every(w=>hay.includes(w)))return;
+    n++;if(shown>=LIM)return;shown++;
+    const b=document.createElement("button");b.className="li";
+    const s=document.createElement("span");s.className="st";s.textContent=SYM[c.s];
+    const t=document.createElement("span");t.className="tx";
+    const qq=document.createElement("b");qq.textContent=c.q.replace(/\s+/g," ");
+    const a=document.createElement("span");a.textContent=c.a.replace(/\s+/g," ")+"　［"+dk.name+"］";
+    t.append(qq,a);b.append(s,t);
+    b.onclick=()=>{openList(dk.id);openEd(i);};
+    box.appendChild(b);
+  }));
+  $("scnt").textContent=n?n+"件"+(n>LIM?"（先頭"+LIM+"件を表示）":""):"該当する問題がありません。";
+}
+$("sq").oninput=renderSearch;
 
 /* ---------- Study ---------- */
 let deck=null,cur=-1,revealed=false,timer=null,typing=false,full="",ti=0,paused=false;
