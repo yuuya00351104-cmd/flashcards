@@ -118,6 +118,7 @@ textarea{min-height:110px;resize:vertical}
     <button data-s="2" aria-label="あいまい">△</button>
     <button data-s="3" aria-label="できた">◯</button>
   </div>
+  <button id="prev" style="width:100%;margin-top:12px" disabled>◀ 前の問題に戻る</button>
   <div class="box hidden" id="done" style="text-align:center">
     <p>このモードで出せる問題はもうありません。</p>
     <button class="pri" id="toall">「全て」モードに切り替える</button>
@@ -257,7 +258,7 @@ function renderSearch(){
 $("sq").oninput=renderSearch;
 
 /* ---------- Study ---------- */
-let deck=null,cur=-1,revealed=false,timer=null,typing=false,full="",ti=0,paused=false;
+let hist=[],deck=null,cur=-1,revealed=false,timer=null,typing=false,full="",ti=0,paused=false;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
 function eligible(){
   const out=[];
@@ -266,6 +267,7 @@ function eligible(){
 }
 function rebuild(){deck.queue=shuffle(eligible());}
 function openDeck(id){
+  if(!deck||deck.id!==id)hist=[];
   deck=db.decks.find(d=>d.id===id);
   show("study");
   $("title").textContent=deck.name;$("settings").classList.add("hidden");
@@ -274,6 +276,7 @@ function openDeck(id){
   syncSettings();next();
 }
 function stats(){
+  $("prev").disabled=!hist.length;
   const c=[0,0,0,0];deck.cards.forEach(x=>c[x.s]++);
   $("stats").textContent="";
   [["未",c[0]],["❌️",c[1]],["△",c[2]],["◯",c[3]],["今回の残り",deck.queue.length]].forEach(([k,v])=>{
@@ -289,7 +292,12 @@ function next(){
     rebuild();
   }
   $("done").classList.add("hidden");$("card").classList.remove("hidden");
-  cur=deck.queue.shift();save();stats();
+  cur=deck.queue.shift();present();
+}
+function present(){
+  clearInterval(timer);typing=false;paused=false;revealed=false;$("stop").classList.add("hidden");
+  $("done").classList.add("hidden");$("card").classList.remove("hidden");
+  save();stats();
   const c=deck.cards[cur];full=c.q;
   $("a").classList.add("hidden");fillAns(c);$("rate").classList.add("hidden");
   if(db.set.typing){
@@ -318,9 +326,16 @@ $("card").onclick=tap;
 $("card").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tap();}};
 $("rate").onclick=e=>{
   const b=e.target.closest("button");if(!b||cur<0)return;
-  deck.cards[cur].s=+b.dataset.s;next();
+  deck.cards[cur].s=+b.dataset.s;hist.push(cur);next();
 };
-$("back").onclick=()=>{park();save();show("home");renderHome();};
+$("back").onclick=()=>{hist=[];park();save();show("home");renderHome();};
+$("prev").onclick=()=>{
+  if(!hist.length||inStudy)return;
+  const p=hist.pop();
+  clearInterval(timer);
+  if(cur>=0)deck.queue.unshift(cur);
+  cur=p;present();
+};
 $("lst").onclick=()=>openList();
 $("gear").onclick=()=>$("settings").classList.toggle("hidden");
 
@@ -428,6 +443,7 @@ $("edel").onclick=()=>{
   if(!delArm){delArm=true;$("edel").textContent="本当に削除";return;}
   const i=editing,ws=inStudy;deck.cards.splice(i,1);
   deck.queue=deck.queue.filter(x=>x!==i).map(x=>x>i?x-1:x);
+  hist=hist.filter(x=>x!==i).map(x=>x>i?x-1:x);
   editing=null;save();closeEd();
   if(ws){cur=-1;next();}else renderList();
 };
@@ -505,7 +521,7 @@ async function gpush(){
   if(gAgain){gAgain=false;queueSync();}
 }
 function adopt(nd){
-  clearInterval(timer);typing=false;paused=false;cur=-1;
+  hist=[];clearInterval(timer);typing=false;paused=false;cur=-1;
   if(inStudy)closeEd();
   db=nd;db.set=Object.assign({mode:1,typing:false,speed:60},db.set);
   try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}
